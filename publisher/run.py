@@ -28,6 +28,15 @@ def render(rows,day):
         dates.append(x['checked'])
         reviewed=date.fromisoformat(x['checked']).strftime('%d.%m.%Y')
         note=escape(x.get('public_note',''))
+        reasons=[]
+        if x.get('locationPoints')==14:
+            reasons.append('Рядом с Ботаническим садом' if x.get('zone')!='samal' else 'Рядом с парком Самал')
+        elif x.get('locationPoints')==9:
+            reasons.append('Южнее Достык')
+        if x.get('urgentDeal') is True:
+            reasons.append('Срочно, торг')
+        if reasons:
+            note='<strong>'+' · '.join(reasons)+'</strong><br>'+note
         area,price=float(x['area']),int(x['price'])
         title=escape(' '.join([x['complex'] or '',x['address']]).strip())
         floor=escape(x['floor'])
@@ -67,6 +76,7 @@ def build(data,day):
             checked=x['checked'],condition='advertised ready' if x['furnished'] else 'finished',
             address=x['address'],complex=x['complex'],price=x['price'],area=x['area'],
             rooms=x['rooms'],year=x['year'],floor=x['floor'],public_note=x['note'],
+            locationPoints=x.get('locationPoints'),zone=x.get('zone'),urgentDeal=x.get('urgentDeal'),
             status='New' if x['first']==day else 'Returning'))
     html=render(rows,day)
     if not 1<=len(rows)<=20 or html.count('<article ')!=len(rows) or len({x['url'] for x in rows})!=len(rows):
