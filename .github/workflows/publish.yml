@@ -1,0 +1,50 @@
+name: Publish Esil watch
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '42 8,11,17 * * *'
+      timezone: 'America/New_York'
+permissions: {}
+concurrency:
+  group: esil-pages
+  cancel-in-progress: false
+jobs:
+  assemble:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Read daily feed and validate public cards
+        env:
+          ESIL_FEED_AUTH: ${{ secrets.ESIL_FEED_AUTH }}
+        run: python3 -I publisher/run.py
+      - name: Keep the last successful page
+        run: |
+          if ! git diff --quiet -- index.html; then
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git add index.html
+            git commit -m "Refresh Esil shortlist"
+            git push
+          fi
+          mkdir site
+          cp index.html site/
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+  deploy:
+    needs: assemble
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    permissions:
+      pages: write
+      id-token: write
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
