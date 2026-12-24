@@ -7,7 +7,15 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 
 BASE=Path(__file__).resolve().parent
-SEARCH="https://krisha.kz/prodazha/kvartiry/astana-esilskij/?das[floor_not_first]=1&das[floor_not_last]=1&das[live.rooms][]=2&das[live.rooms][]=3&das[live.square][from]=50&das[price][to]=35000000"
+SEARCH="https://krisha.kz/map/prodazha/kvartiry/astana-esilskij/?das[_sys.hasphoto]=1&das[flat.priv_dorm]=2&das[floor_not_first]=1&das[floor_not_last]=1&das[live.rooms][0]=2&das[live.rooms][1]=3&das[live.square][from]=50&das[mortgage]=0&das[price][to]=35000000&zoom=13&lat=51.096604&lon=71.4199&areas=p51.095512,71.386029,51.105474,71.386984,51.112772,71.390098,51.115396,71.397432,51.122048,71.40829,51.123123,71.422398,51.117991,71.440856,51.101012,71.452263,51.090771,71.453964,51.087439,71.451721,51.084931,71.44623,51.078885,71.443686,51.073644,71.438099,51.070322,71.431354,51.070105,71.425605,51.077476,71.408639,51.083571,71.398505,51.092263,71.386564,51.097489,71.385835"
+values=list(map(float,SEARCH.split('areas=p')[1].split(',')))
+polygon=list(zip(values[::2],values[1::2]))
+def inside(x):
+    lat,lon=x.get('lat'),x.get('lon')
+    if not all(isinstance(v,(int,float)) for v in (lat,lon)):
+        return False
+    return sum((a>lat)!=(c>lat) and lon<b+(d-b)*(lat-a)/(c-a)
+               for (a,b),(c,d) in zip(polygon,polygon[1:]+polygon[:1]))%2==1
 EMPTY="""<div class="empty"><h2>Поиск по нашим условиям</h2>
 <p>Есиль, 2 или 3 комнаты, от 50 м², до 35 млн ₸. Исключены первый и последний этажи. Ремонт и мебель проверяем отдельно.</p>
 <a class="button" href="@SEARCH@" target="_blank" rel="noopener noreferrer">Открыть поиск на Krisha.kz</a></div>"""
@@ -70,6 +78,7 @@ def read_feed():
 def build(data,day):
     rows=[]
     for x in data['cards']:
+        if not inside(x): continue
         if not re.fullmatch(r'\d{6,12}',x['id']):
             raise ValueError('Invalid listing identifier')
         rows.append(dict(kind='sale',url='https://krisha.kz/a/show/'+x['id'],
